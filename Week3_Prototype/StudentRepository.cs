@@ -1,4 +1,4 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using System.Data;
 using Microsoft.Data.SqlClient;
 
@@ -7,7 +7,9 @@ namespace Week3_Prototype
     public class StudentRepository
     {
         private readonly string connectionString =
-            @"Server=(localdb)\MSSQLLocalDB;Database=StudentRecordsDB;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;"; public void TestConnection()
+            @"Server=(localdb)\MSSQLLocalDB;Database=StudentRecordsDB;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;";
+
+        public void TestConnection()
         {
             using var connection =
                 new SqlConnection(connectionString);
@@ -15,8 +17,10 @@ namespace Week3_Prototype
             connection.Open();
         }
 
-        public DataTable GetAll()
+        public List<Student> GetAll()
         {
+            var students = new List<Student>();
+
             using var connection =
                 new SqlConnection(connectionString);
 
@@ -27,17 +31,24 @@ namespace Week3_Prototype
             using var command =
                 new SqlCommand(sql, connection);
 
-            using var adapter =
-                new SqlDataAdapter(command);
+            connection.Open();
 
-            var table = new DataTable();
-            adapter.Fill(table);
+            using var reader = command.ExecuteReader();
 
-            return table;
+            while (reader.Read())
+            {
+                students.Add(new Student(
+                    reader.GetInt32(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetInt32(3)
+                ));
+            }
+
+            return students;
         }
 
-        public int Add(string fullName, string course,
-                       int yearLevel)
+        public int Add(Student student)
         {
             using var connection =
                 new SqlConnection(connectionString);
@@ -50,15 +61,13 @@ namespace Week3_Prototype
             using var command =
                 new SqlCommand(sql, connection);
 
-            AddStudentParameters(
-                command, fullName, course, yearLevel);
+            AddStudentParameters(command, student);
 
             connection.Open();
             return command.ExecuteNonQuery();
         }
 
-        public int Update(int studentId, string fullName,
-                          string course, int yearLevel)
+        public int Update(Student student)
         {
             using var connection =
                 new SqlConnection(connectionString);
@@ -73,11 +82,11 @@ namespace Week3_Prototype
             using var command =
                 new SqlCommand(sql, connection);
 
-            AddStudentParameters(
-                command, fullName, course, yearLevel);
+            AddStudentParameters(command, student);
 
             command.Parameters.Add(
-                "@StudentId", SqlDbType.Int).Value = studentId;
+                "@StudentId", SqlDbType.Int
+            ).Value = student.StudentId;
 
             connection.Open();
             return command.ExecuteNonQuery();
@@ -96,27 +105,27 @@ namespace Week3_Prototype
                 new SqlCommand(sql, connection);
 
             command.Parameters.Add(
-                "@StudentId", SqlDbType.Int).Value = studentId;
+                "@StudentId", SqlDbType.Int
+            ).Value = studentId;
 
             connection.Open();
             return command.ExecuteNonQuery();
         }
 
         private static void AddStudentParameters(
-            SqlCommand command, string fullName,
-            string course, int yearLevel)
+            SqlCommand command, Student student)
         {
             command.Parameters.Add(
-                "@FullName", SqlDbType.NVarChar, 100)
-                .Value = fullName;
+                "@FullName", SqlDbType.NVarChar, 100
+            ).Value = student.FullName;
 
             command.Parameters.Add(
-                "@Course", SqlDbType.NVarChar, 20)
-                .Value = course;
+                "@Course", SqlDbType.NVarChar, 20
+            ).Value = student.Course;
 
             command.Parameters.Add(
-                "@YearLevel", SqlDbType.Int)
-                .Value = yearLevel;
+                "@YearLevel", SqlDbType.Int
+            ).Value = student.YearLevel;
         }
     }
 }

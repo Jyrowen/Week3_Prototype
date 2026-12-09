@@ -1,1 +1,157 @@
-# Week3_Prototype
+# Student Record Management System
+
+## Developer
+
+BUMATAY, JAY-ROWEEN B.
+
+National Teachers College | BSIT | ITELEC2
+
+## Project Overview
+
+The Student Record Management System is a C# Windows Forms
+application integrated with SQL Server LocalDB. It allows
+users to create, read, update, and delete fictional student
+records securely.
+
+This project integrates the Week 3 GUI prototype, Week 4
+database CRUD implementation, and Week 5 object-oriented
+design improvements.
+
+## Features
+
+- Create, read, update, and delete student records
+- Persistent SQL Server database storage
+- Required-field and character-length validation
+- Numeric and year-level range validation
+- Parameterized SQL queries
+- Primary-key-based update and deletion
+- Deletion confirmation
+- Friendly database error handling
+- Keyboard-based record selection
+- Encapsulated student data model
+
+## Technologies Used
+
+- C#
+- Windows Forms
+- Microsoft Visual Studio
+- .NET
+- SQL Server LocalDB
+- Microsoft.Data.SqlClient
+- Git and GitHub
+
+## Prerequisites
+
+- Windows operating system
+- Visual Studio with the .NET desktop development workload
+- .NET SDK matching the project's target framework
+- SQL Server Express LocalDB
+- SQL Server Object Explorer or an equivalent SQL query tool
+
+## Installation and Setup
+
+1. Clone or download this GitHub repository.
+2. Open the Week3_Prototype solution in Visual Studio.
+3. Restore the required NuGet packages.
+4. Open View > SQL Server Object Explorer.
+5. Connect to (localdb)\MSSQLLocalDB.
+6. Open DatabaseSetup.sql in a SQL query window.
+7. Execute the entire SQL script.
+8. Verify that StudentRecordsDB and dbo.Students exist.
+9. Build the solution using Ctrl + Shift + B.
+10. Press F5 to run the application.
+
+## Database Configuration
+
+Database: StudentRecordsDB
+
+Table: dbo.Students
+
+Server: (localdb)\MSSQLLocalDB
+
+The application uses Windows integrated authentication.
+No database username or password is required.
+
+The database setup script is located in the repository
+root as DatabaseSetup.sql.
+
+## Database Structure
+
+| Column | Data Type | Constraint |
+| --- | --- | --- |
+| StudentId | INT | Primary Key, Identity |
+| FullName | NVARCHAR(100) | NOT NULL |
+| Course | NVARCHAR(20) | NOT NULL |
+| YearLevel | INT | NOT NULL, CHECK 1-4 |
+
+## Class Design
+
+### Student
+
+Represents an individual student record. It uses public
+properties with private setters and validates student
+information through its constructor and UpdateDetails method.
+
+### StudentRepository
+
+Handles database connections and CRUD operations.
+It uses explicitly typed SQL parameters, resource disposal,
+and affected-row verification.
+
+### Form1
+
+Handles the graphical user interface, input validation,
+record selection, button events, and user feedback.
+SQL commands are kept outside the GUI event handlers.
+
+## Application Usage
+
+- Add: Enter valid student details and click Add.
+- Read: Click Read to retrieve stored student records.
+- Update: Select a record, edit its details, and click Update.
+- Delete: Select a record, click Delete, and confirm.
+
+Valid year levels range from 1 to 4.
+
+## Testing Results
+
+The Week 5 integrated system passed 13 functional tests:
+
+- Valid lower and upper boundaries
+- Apostrophe input
+- Database persistence
+- Targeted record update
+- Canceled and confirmed deletion
+- Blank input
+- Nonnumeric year level
+- Below-minimum year level
+- Above-maximum year level
+- Missing record selection
+- Keyboard selection
+- Database connection failure handling
+
+The database connection was restored after failure testing,
+and the final database contents were verified through SQL.
+
+## Security and Privacy
+
+The application uses fictional student data only.
+Parameterized queries prevent user input from being
+interpreted as SQL commands.
+
+Database credentials and real personal student records
+must not be committed to the repository.
+
+## Development Milestones
+
+- Week 3: Windows Forms GUI prototype
+- Week 4: Secure SQL Server CRUD integration
+- Week 5: OOP integration and final system testing
+
+The completed Week 4 version is preserved in the
+week4-submission branch.
+
+## Project Purpose
+
+This application was developed for educational purposes
+as part of the ITELEC2 C# Language course.

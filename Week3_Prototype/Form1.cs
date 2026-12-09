@@ -1,5 +1,4 @@
 using System;
-using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Data.SqlClient;
@@ -16,6 +15,9 @@ namespace Week3_Prototype
         public Form1()
         {
             InitializeComponent();
+
+            dgvStudents.SelectionChanged +=
+                dgvStudents_SelectionChanged;
 
             Shown += (sender, e) =>
             {
@@ -84,10 +86,14 @@ namespace Week3_Prototype
 
             ExecuteDatabaseAction(() =>
             {
-                int affected = repository.Add(
+                var student = new Student(
+                    0,
                     txtName.Text.Trim(),
                     txtCourse.Text.Trim(),
-                    year);
+                    year
+                );
+
+                int affected = repository.Add(student);
 
                 RefreshRecords();
                 ClearInputs();
@@ -122,11 +128,14 @@ namespace Week3_Prototype
 
             ExecuteDatabaseAction(() =>
             {
-                int affected = repository.Update(
+                var student = new Student(
                     selectedId,
                     txtName.Text.Trim(),
                     txtCourse.Text.Trim(),
-                    year);
+                    year
+                );
+
+                int affected = repository.Update(student);
 
                 RefreshRecords();
                 ClearInputs();
@@ -151,7 +160,8 @@ namespace Week3_Prototype
                 "Confirm Deletion",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2);
+                MessageBoxDefaultButton.Button2
+            );
 
             if (answer != DialogResult.Yes)
             {
@@ -179,38 +189,54 @@ namespace Week3_Prototype
             if (e.RowIndex < 0)
                 return;
 
-            DataGridViewRow row =
-                dgvStudents.Rows[e.RowIndex];
+            LoadSelectedStudent();
+        }
 
-            if (row.IsNewRow ||
-                row.Cells["StudentId"].Value == null)
+        private void dgvStudents_SelectionChanged(
+            object sender, EventArgs e)
+        {
+            LoadSelectedStudent();
+        }
+
+        private void LoadSelectedStudent()
+        {
+            if (dgvStudents.SelectedRows.Count == 0)
+            {
+                selectedId = -1;
                 return;
+            }
 
-            selectedId = Convert.ToInt32(
-                row.Cells["StudentId"].Value);
+            if (dgvStudents.SelectedRows[0].DataBoundItem
+                is Student student)
+            {
+                selectedId = student.StudentId;
+                txtName.Text = student.FullName;
+                txtCourse.Text = student.Course;
+                txtYear.Text = student.YearLevel.ToString();
 
-            txtName.Text = Convert.ToString(
-                row.Cells["FullName"].Value) ?? "";
-
-            txtCourse.Text = Convert.ToString(
-                row.Cells["Course"].Value) ?? "";
-
-            txtYear.Text = Convert.ToString(
-                row.Cells["YearLevel"].Value) ?? "";
-
-            SetStatus("Student selected.");
+                SetStatus("Student selected.");
+            }
+            else
+            {
+                selectedId = -1;
+            }
         }
 
         private void RefreshRecords()
         {
-            DataTable records = repository.GetAll();
+            dgvStudents.DataSource = repository.GetAll();
 
-            dgvStudents.DataSource = records;
+            dgvStudents.Columns["StudentId"].HeaderText =
+                "ID";
 
-            dgvStudents.Columns["StudentId"].HeaderText = "ID";
-            dgvStudents.Columns["FullName"].HeaderText = "Full Name";
-            dgvStudents.Columns["Course"].HeaderText = "Course";
-            dgvStudents.Columns["YearLevel"].HeaderText = "Year Level";
+            dgvStudents.Columns["FullName"].HeaderText =
+                "Full Name";
+
+            dgvStudents.Columns["Course"].HeaderText =
+                "Course";
+
+            dgvStudents.Columns["YearLevel"].HeaderText =
+                "Year Level";
 
             dgvStudents.AutoSizeColumnsMode =
                 DataGridViewAutoSizeColumnsMode.Fill;
@@ -220,19 +246,18 @@ namespace Week3_Prototype
             dgvStudents.Columns["Course"].FillWeight = 25;
             dgvStudents.Columns["YearLevel"].FillWeight = 15;
 
-            dgvStudents.ClearSelection();
-            selectedId = -1;
+            ClearInputs();
         }
 
         private void ClearInputs()
         {
+            dgvStudents.ClearSelection();
+            selectedId = -1;
+
             txtName.Clear();
             txtCourse.Clear();
             txtYear.Clear();
 
-            selectedId = -1;
-
-            dgvStudents.ClearSelection();
             txtName.Focus();
         }
 
@@ -251,7 +276,8 @@ namespace Week3_Prototype
                 message,
                 "Student Record Management System",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+                MessageBoxIcon.Warning
+            );
         }
 
         private void ExecuteDatabaseAction(Action action)
@@ -272,6 +298,12 @@ namespace Week3_Prototype
                 ShowWarning(
                     "Unable to complete the database operation. " +
                     "Please check the database configuration.");
+            }
+            catch (ArgumentException)
+            {
+                ShowWarning(
+                    "Invalid student information. " +
+                    "Please check your input.");
             }
         }
     }
