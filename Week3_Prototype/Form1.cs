@@ -1,58 +1,75 @@
 using System;
-using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
-using System.Linq;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace Week3_Prototype
 {
     public partial class Form1 : Form
     {
-        private readonly List<Student> students = new List<Student>();
-        private int nextId = 1;
-        private int? selectedId = null;
+        private readonly StudentRepository repository =
+            new StudentRepository();
+
+        private int selectedId = -1;
 
         public Form1()
         {
             InitializeComponent();
-            RefreshRecords();
+
+            Shown += (sender, e) =>
+            {
+                ExecuteDatabaseAction(() =>
+                {
+                    repository.TestConnection();
+                    RefreshRecords();
+                    SetStatus("Database connected successfully.");
+                });
+            };
         }
 
         private bool ValidateInput(out int year)
         {
             year = 0;
 
-            if (string.IsNullOrWhiteSpace(txtName.Text))
+            string name = txtName.Text.Trim();
+            string course = txtCourse.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(name))
             {
-                ShowWarning("Please enter a full name.");
+                ShowWarning("Please enter the full name.");
                 txtName.Focus();
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(txtCourse.Text))
+            if (name.Length > 100)
             {
-                ShowWarning("Please enter a course.");
+                ShowWarning(
+                    "Full name must not exceed 100 characters.");
+                txtName.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(course))
+            {
+                ShowWarning("Please enter the course.");
                 txtCourse.Focus();
                 return false;
             }
 
-            if (txtName.Text.Trim().Length > 100 ||
-                txtCourse.Text.Trim().Length > 20)
+            if (course.Length > 20)
             {
-                ShowWarning("Name or course exceeds the allowed length.");
+                ShowWarning(
+                    "Course must not exceed 20 characters.");
+                txtCourse.Focus();
                 return false;
             }
 
-            if (!int.TryParse(txtYear.Text.Trim(), out year))
+            if (!int.TryParse(txtYear.Text.Trim(), out year)
+                || year < 1 || year > 4)
             {
-                ShowWarning("Year level must be a whole number.");
-                txtYear.Focus();
-                return false;
-            }
-
-            if (year < 1 || year > 4)
-            {
-                ShowWarning("Year level must be between 1 and 4.");
+                ShowWarning(
+                    "Please enter a valid year level from 1 to 4.");
                 txtYear.Focus();
                 return false;
             }
@@ -65,32 +82,36 @@ namespace Week3_Prototype
             if (!ValidateInput(out int year))
                 return;
 
-            Student student = new Student(
-                nextId++,
-                txtName.Text.Trim(),
-                txtCourse.Text.Trim(),
-                year);
+            ExecuteDatabaseAction(() =>
+            {
+                int affected = repository.Add(
+                    txtName.Text.Trim(),
+                    txtCourse.Text.Trim(),
+                    year);
 
-            students.Add(student);
+                RefreshRecords();
+                ClearInputs();
 
-            RefreshRecords();
-            ClearInputs();
-            SetStatus("Student added successfully.");
+                if (affected == 1)
+                    SetStatus("Student added successfully.");
+                else
+                    ShowWarning("Student could not be added.");
+            });
         }
 
         private void btnRead_Click(object sender, EventArgs e)
         {
-            RefreshRecords();
-            ClearInputs();
-
-            SetStatus($"{students.Count} record(s) loaded.");
+            ExecuteDatabaseAction(() =>
+            {
+                RefreshRecords();
+                ClearInputs();
+                SetStatus("Student records loaded successfully.");
+            });
         }
 
         private void btnUpdate_Click(object sender, EventArgs e)
         {
-            Student student = GetSelectedStudent();
-
-            if (student == null)
+            if (selectedId == -1)
             {
                 ShowWarning("Please select a student to update.");
                 return;
@@ -99,44 +120,57 @@ namespace Week3_Prototype
             if (!ValidateInput(out int year))
                 return;
 
-            student.UpdateDetails(
-                txtName.Text.Trim(),
-                txtCourse.Text.Trim(),
-                year);
+            ExecuteDatabaseAction(() =>
+            {
+                int affected = repository.Update(
+                    selectedId,
+                    txtName.Text.Trim(),
+                    txtCourse.Text.Trim(),
+                    year);
 
-            RefreshRecords();
-            ClearInputs();
-            SetStatus("Student updated successfully.");
+                RefreshRecords();
+                ClearInputs();
+
+                if (affected == 1)
+                    SetStatus("Student updated successfully.");
+                else
+                    ShowWarning("Student record was not found.");
+            });
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
-            Student student = GetSelectedStudent();
-
-            if (student == null)
+            if (selectedId == -1)
             {
                 ShowWarning("Please select a student to delete.");
                 return;
             }
 
-            DialogResult result = MessageBox.Show(
-                $"Delete the record of {student.FullName}?",
+            DialogResult answer = MessageBox.Show(
+                "Are you sure you want to delete this student?",
                 "Confirm Deletion",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2);
 
-            if (result != DialogResult.Yes)
+            if (answer != DialogResult.Yes)
             {
-                SetStatus("Deletion canceled. Record preserved.");
+                SetStatus("Deletion canceled.");
                 return;
             }
 
-            students.Remove(student);
+            ExecuteDatabaseAction(() =>
+            {
+                int affected = repository.Delete(selectedId);
 
-            RefreshRecords();
-            ClearInputs();
-            SetStatus("Student deleted successfully.");
+                RefreshRecords();
+                ClearInputs();
+
+                if (affected == 1)
+                    SetStatus("Student deleted successfully.");
+                else
+                    ShowWarning("Student record was not found.");
+            });
         }
 
         private void dgvStudents_CellClick(
@@ -145,47 +179,49 @@ namespace Week3_Prototype
             if (e.RowIndex < 0)
                 return;
 
-            Student student =
-                dgvStudents.Rows[e.RowIndex].DataBoundItem as Student;
+            DataGridViewRow row =
+                dgvStudents.Rows[e.RowIndex];
 
-            if (student == null)
+            if (row.IsNewRow ||
+                row.Cells["StudentId"].Value == null)
                 return;
 
-            selectedId = student.StudentId;
+            selectedId = Convert.ToInt32(
+                row.Cells["StudentId"].Value);
 
-            txtName.Text = student.FullName;
-            txtCourse.Text = student.Course;
-            txtYear.Text = student.YearLevel.ToString();
+            txtName.Text = Convert.ToString(
+                row.Cells["FullName"].Value) ?? "";
 
-            SetStatus($"Selected student ID: {selectedId}");
-        }
+            txtCourse.Text = Convert.ToString(
+                row.Cells["Course"].Value) ?? "";
 
-        private Student GetSelectedStudent()
-        {
-            if (!selectedId.HasValue)
-                return null;
+            txtYear.Text = Convert.ToString(
+                row.Cells["YearLevel"].Value) ?? "";
 
-            return students.FirstOrDefault(
-                s => s.StudentId == selectedId.Value);
+            SetStatus("Student selected.");
         }
 
         private void RefreshRecords()
         {
-            dgvStudents.DataSource = null;
-            dgvStudents.DataSource = students.ToList();
+            DataTable records = repository.GetAll();
+
+            dgvStudents.DataSource = records;
 
             dgvStudents.Columns["StudentId"].HeaderText = "ID";
             dgvStudents.Columns["FullName"].HeaderText = "Full Name";
             dgvStudents.Columns["Course"].HeaderText = "Course";
             dgvStudents.Columns["YearLevel"].HeaderText = "Year Level";
 
+            dgvStudents.AutoSizeColumnsMode =
+                DataGridViewAutoSizeColumnsMode.Fill;
+
             dgvStudents.Columns["StudentId"].FillWeight = 15;
             dgvStudents.Columns["FullName"].FillWeight = 45;
-            dgvStudents.Columns["Course"].FillWeight = 20;
-            dgvStudents.Columns["YearLevel"].FillWeight = 20;
+            dgvStudents.Columns["Course"].FillWeight = 25;
+            dgvStudents.Columns["YearLevel"].FillWeight = 15;
 
             dgvStudents.ClearSelection();
-            selectedId = null;
+            selectedId = -1;
         }
 
         private void ClearInputs()
@@ -194,58 +230,49 @@ namespace Week3_Prototype
             txtCourse.Clear();
             txtYear.Clear();
 
-            selectedId = null;
-            dgvStudents.ClearSelection();
+            selectedId = -1;
 
+            dgvStudents.ClearSelection();
             txtName.Focus();
         }
 
         private void SetStatus(string message)
         {
+            lblStatus.Text = message;
             lblStatus.ForeColor = Color.DarkGreen;
-            lblStatus.Text = "Status: " + message;
         }
 
         private void ShowWarning(string message)
         {
-            lblStatus.ForeColor = Color.DarkRed;
-            lblStatus.Text = "Status: " + message;
+            lblStatus.Text = message;
+            lblStatus.ForeColor = Color.Firebrick;
 
             MessageBox.Show(
                 message,
-                "Input Validation",
+                "Student Record Management System",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
         }
-    }
 
-    public class Student
-    {
-        public int StudentId { get; private set; }
-        public string FullName { get; private set; }
-        public string Course { get; private set; }
-        public int YearLevel { get; private set; }
-
-        public Student(
-            int studentId,
-            string fullName,
-            string course,
-            int yearLevel)
+        private void ExecuteDatabaseAction(Action action)
         {
-            StudentId = studentId;
-            FullName = fullName;
-            Course = course;
-            YearLevel = yearLevel;
-        }
-
-        public void UpdateDetails(
-            string fullName,
-            string course,
-            int yearLevel)
-        {
-            FullName = fullName;
-            Course = course;
-            YearLevel = yearLevel;
+            try
+            {
+                action();
+            }
+            catch (SqlException)
+            {
+                ShowWarning(
+                    "Database operation failed. " +
+                    "Please check the database connection " +
+                    "and try again.");
+            }
+            catch (InvalidOperationException)
+            {
+                ShowWarning(
+                    "Unable to complete the database operation. " +
+                    "Please check the database configuration.");
+            }
         }
     }
 }
